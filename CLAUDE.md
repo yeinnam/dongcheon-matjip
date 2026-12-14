@@ -15,7 +15,8 @@
 
 ## 서버 / 데이터 구조
 테이블: `places`(name, category, address, summary, lat, lng, pin_shape, pin_color, created_at),
-`menus`(place_id, name, price), `tips`(place_id, text, author), `reviews`(place_id, rating 1~5, text, author).
+`menus`(place_id, name, price), `tips`(place_id, text, author), `reviews`(place_id, rating 1~5, text, author), `categories`(name UNIQUE, color).
+`categories`는 init_db()에서 기본(한식·중식)과 places에 이미 쓰인 종류를 INSERT OR IGNORE로 채운다.
 하위 항목은 place 삭제 시 함께 삭제(ON DELETE CASCADE).
 
 API
@@ -23,16 +24,23 @@ API
 - `POST /api/places`, `GET/PUT/DELETE /api/places/<id>`
 - `POST /api/places/<id>/menus | tips | reviews`
 - `PUT/DELETE /api/<menus|tips|reviews>/<id>`
+- `GET/POST /api/categories` 음식 종류 목록 / 새 종류 만들기(이름 중복이면 409)
+- `DELETE /api/categories/<id>` 종류 삭제(그 종류 맛집이 있으면 400으로 거절, 마지막 하나도 못 지움). 이름 수정 기능은 없음
 
 **DB 구조를 바꿀 때 규칙:** 운영 중인 사이트에 실제 데이터가 있다. 새 칸은 `init_db()`에서
 `PRAGMA table_info`로 확인 후 `ALTER TABLE ... ADD COLUMN`으로 추가하는 방식(현재 pin_shape/pin_color처럼)을
 지켜서 기존 데이터가 절대 사라지지 않게 한다. 테이블을 지우거나 새로 만드는 변경은 하지 않는다.
 
 ## 화면(index.html) 구조
-- 위쪽 `<script>` 안의 설정: `CATEGORIES`(음식 종류와 색: 현재 한식·중식), `PIN_COLORS`, `PIN_SHAPES`
-  (물방울·동그라미·네모·하트·별, SVG path), `SCHOOL`(이우고등학교 37.3524681, 127.0905889 — 지도 기준점),
+- 위쪽 `<script>` 안의 설정: `CATEGORIES`(서버 /api/categories에서 불러옴, 코드 안 값은 불러오기 전 기본값), `PIN_COLORS`, `PIN_SHAPES`
+  (물방울 하나만. 모양은 고를 수 없고 `shapeOf()`가 항상 'drop'. DB의 pin_shape 칸은 남아 있지만 안 씀), `SCHOOL`(이우고등학교 37.3524681, 127.0905889 — 지도 기준점),
   `KAKAO_JS_KEY`.
 - 화면 전환은 주소의 `#` 뒤로 한다: `''` 목록, `#place-ID` 상세, `#add` 추가, `#edit-ID` 수정.
+- 새 음식 종류는 홈(목록) 화면의 ‘+ 새 종류’ 칩 → 칩 줄 아래 떠 있는 작은 창(`.popcard`, `setupNewCat`)에서
+  이름·색 골라 만든다. 삭제는 고른(눌린) 종류 칩에만 보이는 휴지통 아이콘을 누르면 확인 없이 바로(`setupCatDelete`).
+- 맛집 추가·수정 화면: 음식 종류 고르기 + 핀 색깔. 고르는 중인 핀은
+  `pickImage()`로 색 그대로 지도에 그려지고(kakao Marker + SVG 이미지, 끌기 가능), 바꿀 때마다 즉시 갱신.
+- 정렬은 기본 select 대신 직접 만든 메뉴(`setupSort`, `SORTS`).
 - 지도 관련 코드는 "지도 (카카오맵)" 구역에 모여 있다(loadKakao, initMap, drawMarkers, setPick, kakaoSearch).
   맛집 추가 시 카카오 장소 검색(keywordSearch, 학교 반경 10km) → 실패하면 주소 검색(Geocoder).
 - 사용자 입력은 항상 `esc()`로 이스케이프하거나 textContent로 넣는다.
@@ -73,4 +81,3 @@ API
 
 ## 나중에 하고 싶은 것
 - "숨은 맛집 선정 기준" 소개 문구 추가
-- 음식 종류 추가(일식, 카페 등): `CATEGORIES`에 한 줄 추가

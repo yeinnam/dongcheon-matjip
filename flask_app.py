@@ -61,7 +61,17 @@ CREATE TABLE IF NOT EXISTS reviews (
     author TEXT DEFAULT '',
     created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL UNIQUE,
+    color TEXT NOT NULL,
+    created_at TEXT NOT NULL
+);
 """
+
+# 처음부터 있던 음식 종류 (categories 표가 비어 있을 때 넣어 줘요)
+DEFAULT_CATEGORIES = [("한식", "#d9381e"), ("중식", "#2b6a4b")]
+OTHER_COLOR = "#6f6a62"
 
 
 def get_db():
@@ -88,6 +98,14 @@ def init_db():
         con.execute("ALTER TABLE places ADD COLUMN pin_shape TEXT DEFAULT ''")
     if "pin_color" not in cols:
         con.execute("ALTER TABLE places ADD COLUMN pin_color TEXT DEFAULT ''")
+    # 음식 종류 표: 기본 종류 + 이미 맛집에 쓰인 종류를 빠짐없이 넣어 둬요 (이미 있으면 건너뜀)
+    stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
+    for name, color in DEFAULT_CATEGORIES:
+        con.execute("INSERT OR IGNORE INTO categories (name, color, created_at) VALUES (?,?,?)",
+                    (name, color, stamp))
+    for (name,) in con.execute("SELECT DISTINCT category FROM places").fetchall():
+        con.execute("INSERT OR IGNORE INTO categories (name, color, created_at) VALUES (?,?,?)",
+                    (name, OTHER_COLOR, stamp))
     con.commit()
     con.close()
 
@@ -130,6 +148,51 @@ def place_or_404(place_id):
 @app.route("/")
 def index():
     return send_from_directory(BASE_DIR, "index.html")
+
+
+# ---------------------------------------------------------------- 음식 종류
+@app.get("/api/categories")
+def list_categories():
+    rows = get_db().execute("SELECT id, name, color FROM categories ORDER BY id").fetchall()
+    return jsonify([dict(r) for r in rows])
+
+
+@app.post("/api/categories")
+def add_category():
+    data = request.get_json(force=True) or {}
+    try:
+        name = text(data, "name", 20, required=True)
+    except ValueError:
+        return bad("음식 종류 이름을 적어 주세요.")
+    if name == "전체":
+        return bad("‘전체’는 이름으로 쓸 수 없어요.")
+    color = str(data.get("color") or "")
+    if not re.fullmatch(r"#[0-9a-fA-F]{6}", color):
+        return bad("색깔을 골라 주세요.")
+    db = get_db()
+    if db.execute("SELECT 1 FROM categories WHERE name = ?", (name,)).fetchone():
+        return bad("이미 있는 음식 종류예요.", 409)
+    cur = db.execute("INSERT INTO categories (name, color, created_at) VALUES (?,?,?)",
+                     (name, color, now()))
+    db.commit()
+    return jsonify({"id": cur.lastrowid, "name": name, "color": color}), 201
+
+
+@app.delete("/api/categories/<int:cat_id>")
+def delete_category(cat_id):
+    db = get_db()
+    row = db.execute("SELECT * FROM categories WHERE id = ?", (cat_id,)).fetchone()
+    if not row:
+        return jsonify({"ok": True})
+    used = db.execute("SELECT COUNT(*) FROM places WHERE category = ?", (row["name"],)).fetchone()[0]
+    if used:
+        return bad(f"‘{row['name']}’ 종류로 등록된 맛집이 {used}곳 있어서 지울 수 없어요. "
+                   "그 맛집들의 종류를 먼저 바꿔 주세요.")
+    if db.execute("SELECT COUNT(*) FROM categories").fetchone()[0] <= 1:
+        return bad("음식 종류는 하나 이상 있어야 해요.")
+    db.execute("DELETE FROM categories WHERE id = ?", (cat_id,))
+    db.commit()
+    return jsonify({"ok": True})
 
 
 # ---------------------------------------------------------------- 맛집

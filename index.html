@@ -79,6 +79,16 @@ button{cursor:pointer}
 .field,select,textarea{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:10px 12px;font-size:16px;min-height:44px}
 select{width:auto}
 textarea{resize:vertical;min-height:80px}
+.sortbox{position:relative}
+.sortbtn{display:flex;align-items:center;gap:8px;height:100%;min-height:44px;padding:0 14px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;font-size:15px;font-weight:700;white-space:nowrap;transition:border-color .15s}
+.sortbtn:hover,.sortbtn[aria-expanded=true]{border-color:var(--ink)}
+.sortbtn svg{color:var(--mute);transition:transform .15s}
+.sortbtn[aria-expanded=true] svg{transform:rotate(180deg)}
+.sortmenu{position:absolute;z-index:50;right:0;top:calc(100% + 6px);min-width:170px;margin:0;padding:6px;list-style:none;background:var(--card);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgb(40 30 20/.12)}
+.sortmenu button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:40px;padding:8px 12px;border:0;background:none;border-radius:10px;font-size:15px;font-weight:600;text-align:left}
+.sortmenu button:hover,.sortmenu button:focus-visible{background:var(--bg);outline:none}
+.sortmenu button[aria-checked=true]{color:var(--accent);font-weight:800}
+.sortmenu button[aria-checked=true]::after{content:"✓"}
 .count{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 10px}
 .count h2{margin:0;font-size:20px;font-weight:800}
 .count span{color:var(--mute);font-size:14px}
@@ -158,15 +168,33 @@ textarea{resize:vertical;min-height:80px}
 .loc{display:flex;align-items:center;gap:8px;padding:12px;border-radius:12px;background:var(--bg);font-size:14px;font-weight:600}
 .loc.ok{background:#e8f3ec;color:#1f6b40}
 .formbtns{display:flex;gap:8px;margin-top:20px}
-.shapes,.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
-.shapes button{width:56px;height:60px;display:grid;place-items:center;background:var(--card);border:1.5px solid var(--line);border-radius:12px}
-.shapes button[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
+.swatches{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .swatches button{width:38px;height:38px;border-radius:50%;background:var(--c);border:3px solid #fff;box-shadow:0 0 0 1.5px var(--line)}
 .swatches button.def{width:auto;border-radius:999px;padding:0 12px;background:var(--card);color:var(--ink);font-size:13px;font-weight:700;border:1.5px solid var(--line);box-shadow:none}
 .swatches button.def i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--c);margin-right:5px;vertical-align:-1px}
 .swatches button[aria-pressed=true]{box-shadow:0 0 0 3px var(--ink)}
 .swatches button.def[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 1.5px var(--ink)}
 .formbtns .btn{flex:1}
+.chip.addchip{border-style:dashed;color:var(--accent);background:var(--card)}
+.chip.addchip[aria-expanded=true]{border-color:var(--accent);background:var(--accent-soft)}
+.chipbar{position:relative}
+.popcard{position:absolute;z-index:60;left:0;top:calc(100% + 8px);width:min(320px,100%);display:grid;gap:10px;padding:14px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;box-shadow:0 12px 32px rgb(40 30 20/.16);animation:pop .14s ease-out}
+@keyframes pop{from{opacity:0;transform:translateY(-4px)}}
+.pophead{display:flex;align-items:center;justify-content:space-between}
+.pophead b{font-size:15px;font-weight:800}
+.popx{border:0;background:none;width:32px;height:32px;border-radius:50%;font-size:22px;line-height:1;color:var(--mute)}
+.popx:hover{background:var(--bg);color:var(--ink)}
+.poprow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.poprow .btn{min-height:44px}
+.mini-sw{gap:5px}
+.mini-sw button{width:26px;height:26px;border-width:2px}
+.catwrap{position:relative;display:inline-flex}
+/* 휴지통은 고른(눌린) 종류 버튼에만 보여요 */
+.catwrap>.chip[aria-pressed=true]{padding-right:36px}
+.catdel{position:absolute;right:5px;top:50%;transform:translateY(-50%);width:30px;height:30px;border:0;border-radius:50%;background:none;display:none;place-items:center;color:var(--mute);opacity:.7}
+.catdel:hover{opacity:1;color:var(--accent);background:var(--accent-soft)}
+.catwrap>.chip[aria-pressed=true]+.catdel{display:grid;color:#fff;opacity:.85}
+.catwrap>.chip[aria-pressed=true]+.catdel:hover{opacity:1;color:#fff;background:rgb(255 255 255/.2)}
 .toast{position:fixed;z-index:2000;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:600;font-size:15px;box-shadow:0 8px 24px rgb(0 0 0/.25);max-width:calc(100vw - 32px)}
 </style>
 <div class="toast" id="toast" role="status" hidden></div>
@@ -174,23 +202,20 @@ textarea{resize:vertical;min-height:80px}
 <script>
 {
 /* ============================================================
-   설정: 음식 종류를 늘리고 싶으면 여기에 한 줄 추가하세요.
-   예) { name: '일식', color: '#2f6fb0' },
+   음식 종류는 서버(categories 표)에 저장돼요.
+   맛집 추가 화면의 ‘+ 새 종류’ 버튼으로 누구나 만들 수 있어요.
+   아래는 서버에서 불러오기 전에 잠깐 쓰는 기본값이에요.
    ============================================================ */
-const CATEGORIES = [
+let CATEGORIES = [
   { name: '한식', color: '#d9381e' },
   { name: '중식', color: '#2b6a4b' },
 ];
-/* 핀 색깔 목록 (원하는 색을 더 넣어도 돼요) */
+/* 핀 색깔 목록 (음식 종류 색으로도 써요. 원하는 색을 더 넣어도 돼요) */
 const PIN_COLORS = ['#d9381e', '#f08a24', '#e3b10b', '#2b6a4b', '#2f8fd8', '#2f4fb0', '#7a4cc2', '#e0559a', '#2b2b2b'];
 
-/* 핀 모양: d = 모양, cy = 글자 위치, tip = 뾰족한 끝 위치 (40×46 그림 기준) */
+/* 핀 모양: 물방울 하나만 써요 (d = 모양, cy = 글자 위치, tip = 뾰족한 끝 위치, 40×46 그림 기준) */
 const PIN_SHAPES = {
-  drop:   { label: '물방울', cy: 18, tip: 46, d: 'M20 45 C20 45 4 28 4 18 A16 16 0 1 1 36 18 C36 28 20 45 20 45Z' },
-  circle: { label: '동그라미', cy: 18, tip: 46, d: 'M20 45 L11.5 31.5 A16 16 0 1 1 28.5 31.5 Z' },
-  square: { label: '네모', cy: 18, tip: 46, d: 'M10 3 H30 A7 7 0 0 1 37 10 V26 A7 7 0 0 1 30 33 H26 L20 45 L14 33 H10 A7 7 0 0 1 3 26 V10 A7 7 0 0 1 10 3Z' },
-  heart:  { label: '하트', cy: 19, tip: 44, d: 'M20 43 C8 34 3 26 3 16 C3 8 8.5 3.5 14 3.5 C17 3.5 19 5.5 20 7.5 C21 5.5 23 3.5 26 3.5 C31.5 3.5 37 8 37 16 C37 26 32 34 20 43Z' },
-  star:   { label: '별', cy: 22, tip: 37, d: (() => { let d = ''; for (let i = 0; i < 10; i++) { const a = (-90 + i * 36) * Math.PI / 180, r = i % 2 ? 8.5 : 19; d += (i ? 'L' : 'M') + (20 + r * Math.cos(a)).toFixed(1) + ' ' + (21.5 + r * Math.sin(a)).toFixed(1); } return d + 'Z'; })() },
+  drop: { label: '물방울', cy: 18, tip: 46, d: 'M20 45 C20 45 4 28 4 18 A16 16 0 1 1 36 18 C36 28 20 45 20 45Z' },
 };
 
 const SCHOOL = { name: '이우고등학교', lat: 37.3524681, lng: 127.0905889 };
@@ -206,7 +231,7 @@ const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt
 const catColor = name => (CATEGORIES.find(c => c.name === name) || {color:'#6f6a62'}).color;
 const stars = r => { const n = Math.round(r || 0); return '★'.repeat(n) + '<i>' + '★'.repeat(5 - n) + '</i>'; };
 const fmt = r => (r == null ? '-' : Number(r).toFixed(1));
-const shapeOf = p => PIN_SHAPES[p.pin_shape] ? p.pin_shape : 'drop';
+const shapeOf = () => 'drop';  // 예전에 다른 모양으로 저장된 맛집도 물방울로 보여요
 const colorOf = p => /^#[0-9a-fA-F]{6}$/.test(p.pin_color || '') ? p.pin_color : catColor(p.category);
 function pinSVG(shape, color, letter, w, cls) {
   const sh = PIN_SHAPES[shape] || PIN_SHAPES.drop;
@@ -289,11 +314,21 @@ function setPick(lat, lng, pan) {
   if (loc) { loc.className = 'loc ok'; loc.textContent = '✓ 위치를 정했어요. 핀을 끌어서 옮길 수도 있어요.'; }
   if (!kmap) return;
   if (!pickMarker) {
-    pickMarker = new kakao.maps.Marker({ map: kmap, position: LL(lat, lng), draggable: true, zIndex: 5 });
+    pickMarker = new kakao.maps.Marker({ map: kmap, position: LL(lat, lng), draggable: true, zIndex: 5, image: pickImage() });
     kakao.maps.event.addListener(pickMarker, 'dragend', () => { const ll = pickMarker.getPosition(); setPick(ll.getLat(), ll.getLng()); });
   } else pickMarker.setPosition(LL(lat, lng));
   if (pan) { if (kmap.getLevel() > 3) kmap.setLevel(3); kmap.setCenter(LL(lat, lng)); }
 }
+/* 추가·수정 중인 핀: 고른 모양·색깔 그대로 지도에 보여 줘요 (저장 전에도) */
+function pickImage() {
+  const f = $('#placeForm');
+  const cur = f ? { category: f.category.value, pin_color: f.pin_color.value } : { category: '' };
+  const shape = shapeOf(cur), w = 44, h = Math.round(w * 46 / 40);
+  const svg = pinSVG(shape, colorOf(cur), cur.category.slice(0, 1), w).replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ');
+  return new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg),
+    new kakao.maps.Size(w, h), { offset: new kakao.maps.Point(w / 2, Math.round(PIN_SHAPES[shape].tip / 46 * h)) });
+}
+function updatePickPin() { if (pickMarker) pickMarker.setImage(pickImage()); }
 function clearPick() { if (pickMarker) { pickMarker.setMap(null); pickMarker = null; } $('#pickHint').hidden = true; }
 
 /* 카카오맵에서 가게 이름 또는 주소로 찾기 */
@@ -328,24 +363,136 @@ function filtered() {
 }
 
 function renderList() {
-  const chips = ['전체', ...CATEGORIES.map(c => c.name)].map(n =>
-    '<button type="button" class="chip" data-cat="' + esc(n) + '" aria-pressed="' + (state.cat === n) + '" style="--c:' + catColor(n) + '">' +
-    (n === '전체' ? '' : '<span class="dot"></span>') + esc(n) + '</button>').join('');
+  const chips = '<button type="button" class="chip" data-cat="전체" aria-pressed="' + (state.cat === '전체') + '">전체</button>' +
+    CATEGORIES.map(c => {
+      return '<span class="catwrap"><button type="button" class="chip" data-cat="' + esc(c.name) + '" aria-pressed="' + (state.cat === c.name) + '" style="--c:' + esc(c.color) + '"><span class="dot"></span>' + esc(c.name) + '</button>' +
+        '<button type="button" class="catdel" data-delcat="' + esc(c.id) + '" aria-label="' + esc(c.name) + ' 삭제" title="' + esc(c.name) + ' 삭제">' + TRASH + '</button></span>';
+    }).join('') +
+    '<button type="button" class="chip addchip" id="ncOpen" aria-haspopup="dialog" aria-expanded="false">+ 새 종류</button>';
   panel.innerHTML =
-    '<div class="chips" role="group" aria-label="음식 종류">' + chips + '</div>' +
+    '<div class="chipbar"><div class="chips" role="group" aria-label="음식 종류">' + chips + '</div>' +
+    '<div class="popcard" id="newCat" role="dialog" aria-label="새 음식 종류 만들기" hidden>' +
+      '<div class="pophead"><b>새 음식 종류</b><button type="button" class="popx" id="nc-cancel" aria-label="닫기">×</button></div>' +
+      '<div class="poprow"><input class="field" id="nc-name" maxlength="20" placeholder="예) 일식, 카페" aria-label="새 음식 종류 이름">' +
+      '<button type="button" class="btn small" id="nc-add">만들기</button></div>' +
+      '<div class="swatches mini-sw" id="nc-colors" role="radiogroup" aria-label="새 음식 종류 색깔"></div></div></div>' +
     '<div class="tools"><input class="field" id="q" type="search" placeholder="가게·메뉴 검색" value="' + esc(state.q) + '">' +
-    '<select id="sort" aria-label="정렬"><option value="rating">별점순</option><option value="reviews">후기 많은 순</option><option value="new">최근 등록순</option></select></div>' +
+    '<div class="sortbox"><button type="button" class="sortbtn" id="sortBtn" aria-haspopup="true" aria-expanded="false" aria-label="정렬 순서"><span id="sortLabel"></span>' +
+      CHEVRON + '</button>' +
+      '<ul class="sortmenu" id="sortMenu" role="menu" hidden>' + Object.entries(SORTS).map(([k, v]) =>
+        '<li role="none"><button type="button" role="menuitemradio" data-sort="' + k + '">' + v + '</button></li>').join('') + '</ul></div></div>' +
     '<div id="results"></div>';
-  $('#sort').value = state.sort;
-  panel.querySelectorAll('.chip').forEach(b => b.onclick = () => {
+  setupSort();
+  panel.querySelectorAll('.chip[data-cat]').forEach(b => b.onclick = () => {
     state.cat = b.dataset.cat;
-    panel.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    panel.querySelectorAll('.chip[data-cat]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
     renderResults();
   });
-  $('#sort').onchange = e => { state.sort = e.target.value; renderResults(); };
+  setupNewCat();
+  setupCatDelete();
   $('#q').oninput = e => { state.q = e.target.value; renderResults(); };
   renderResults();
 }
+
+/* 새 음식 종류 만들기 (홈 화면) */
+let closeNewCat = () => {};
+function setupNewCat() {
+  const box = $('#newCat'), open = $('#ncOpen');
+  let color = '';
+  const paintColors = () => {
+    const used = CATEGORIES.map(c => c.color.toLowerCase());
+    if (!color) color = PIN_COLORS.find(c => !used.includes(c)) || PIN_COLORS[0];
+    $('#nc-colors').innerHTML = PIN_COLORS.map(c => '<button type="button" data-color="' + c + '" aria-pressed="' + (c === color) + '" aria-label="색깔 ' + c + '" style="--c:' + c + '"></button>').join('');
+    $('#nc-colors').querySelectorAll('button').forEach(b => b.onclick = () => {
+      color = b.dataset.color;
+      $('#nc-colors').querySelectorAll('button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    });
+  };
+  /* 창을 '+ 새 종류' 버튼 바로 밑에 두기 (오른쪽이 잘리면 왼쪽으로 당겨요) */
+  const place = () => {
+    const bar = box.parentElement.getBoundingClientRect(), btn = open.getBoundingClientRect();
+    box.style.top = (btn.bottom - bar.top + 8) + 'px';
+    box.style.left = Math.max(0, Math.min(btn.left - bar.left, bar.width - box.offsetWidth)) + 'px';
+  };
+  const toggle = show => {
+    box.hidden = !show; open.setAttribute('aria-expanded', String(show));
+    if (show) { place(); color = ''; paintColors(); $('#nc-name').focus(); } else $('#nc-name').value = '';
+  };
+  closeNewCat = focusBtn => { if (!box.hidden) { toggle(false); if (focusBtn) open.focus(); } };
+  box.onkeydown = e => { if (e.key === 'Escape') closeNewCat(true); };
+  open.onclick = () => toggle(box.hidden);
+  $('#nc-cancel').onclick = () => toggle(false);
+  const add = async () => {
+    const name = $('#nc-name').value.trim();
+    if (!name) { toast('새 음식 종류 이름을 적어 주세요.'); $('#nc-name').focus(); return; }
+    const btn = $('#nc-add'); btn.disabled = true;
+    try {
+      const made = await api('/api/categories', { method: 'POST', body: { name, color } });
+      CATEGORIES.push({ id: made.id, name: made.name, color: made.color });
+      renderList();
+      toast('‘' + made.name + '’ 종류를 만들었어요.');
+    } catch (err) { toast(err.message); btn.disabled = false; }
+  };
+  $('#nc-add').onclick = add;
+  $('#nc-name').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); add(); } };
+}
+
+/* 음식 종류 삭제: 종류 버튼 옆 휴지통을 누르면 바로 지워요 (홈 화면) */
+const CHEVRON = '<svg width="12" height="8" viewBox="0 0 12 8" aria-hidden="true"><path d="M1.5 1.5 6 6l4.5-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const TRASH = '<svg width="15" height="15" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M5 7l1 12a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2l1-12M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/></svg>';
+function closeMenu(menu, focusBtn) {
+  menu.hidden = true;
+  const btn = menu.previousElementSibling;
+  btn.setAttribute('aria-expanded', 'false');
+  if (focusBtn) btn.focus();
+}
+function setupCatDelete() {
+  panel.querySelectorAll('[data-delcat]').forEach(b => b.onclick = async () => {
+    const c = CATEGORIES.find(x => String(x.id) === b.dataset.delcat);
+    if (!c) return;
+    const n = state.places.filter(p => p.category === c.name).length;
+    if (n) { toast('‘' + c.name + '’ 맛집이 ' + n + '곳 있어서 지울 수 없어요.'); return; }
+    b.disabled = true;
+    try {
+      await api('/api/categories/' + c.id, { method: 'DELETE' });
+      await loadCategories();
+      if (state.cat === c.name) state.cat = '전체';
+      renderList();
+      toast('‘' + c.name + '’ 종류를 삭제했어요.');
+    } catch (e) { toast(e.message); b.disabled = false; }
+  });
+}
+
+/* 정렬 메뉴 (별점순 / 후기 많은 순 / 최근 등록순) */
+const SORTS = { rating: '별점순', reviews: '후기 많은 순', new: '최근 등록순' };
+function setupSort() {
+  const btn = $('#sortBtn'), menu = $('#sortMenu'), items = [...menu.querySelectorAll('button')];
+  const paint = () => {
+    $('#sortLabel').textContent = SORTS[state.sort];
+    items.forEach(b => b.setAttribute('aria-checked', String(b.dataset.sort === state.sort)));
+  };
+  const open = () => {
+    menu.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    (items.find(b => b.dataset.sort === state.sort) || items[0]).focus();
+  };
+  const close = focusBtn => { menu.hidden = true; btn.setAttribute('aria-expanded', 'false'); if (focusBtn) btn.focus(); };
+  btn.onclick = () => (menu.hidden ? open() : close());
+  btn.onkeydown = e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); open(); } };
+  items.forEach((b, i) => {
+    b.onclick = () => { state.sort = b.dataset.sort; paint(); close(true); renderResults(); };
+    b.onkeydown = e => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
+      else if (e.key === 'Escape' || e.key === 'Tab') close(e.key === 'Escape');
+    };
+  });
+  paint();
+}
+/* 메뉴 바깥을 누르면 열린 메뉴(정렬·종류 삭제)를 닫아요 */
+document.addEventListener('click', e => {
+  document.querySelectorAll('.sortmenu:not([hidden])').forEach(m => { if (!m.parentElement.contains(e.target)) closeMenu(m); });
+  if (e.target.isConnected && !e.target.closest('#newCat, #ncOpen')) closeNewCat();
+});
 
 function renderResults() {
   const list = filtered();
@@ -499,12 +646,9 @@ function showForm(place) {
     '<button type="button" class="btn" id="findBtn">검색</button></div><ul class="found" id="found"></ul>' +
     '<p class="help">고르면 이름·주소·위치가 채워져요. 검색에 안 나오면 지도를 직접 눌러 주세요.</p></div>' +
     '<label for="f-name">가게 이름 <em>*</em></label><input class="field" id="f-name" name="name" maxlength="60" required value="' + esc(place ? place.name : '') + '">' +
-    '<label>음식 종류 <em>*</em></label><div class="chips" role="radiogroup">' + CATEGORIES.map(c =>
-      '<button type="button" class="chip" data-cat="' + esc(c.name) + '" aria-pressed="' + (c.name === cat) + '" style="--c:' + c.color + '"><span class="dot"></span>' + esc(c.name) + '</button>').join('') + '</div>' +
+    '<label>음식 종류 <em>*</em></label><div class="chips" id="catChips" role="radiogroup" aria-label="음식 종류"></div>' +
     '<input type="hidden" name="category" value="' + esc(cat) + '">' +
-    '<label>핀 모양</label><div class="shapes" id="shapes" role="radiogroup"></div>' +
     '<label>핀 색깔</label><div class="swatches" id="swatches" role="radiogroup"></div>' +
-    '<input type="hidden" name="pin_shape" value="' + esc(place ? shapeOf(place) : 'drop') + '">' +
     '<input type="hidden" name="pin_color" value="' + esc(place && place.pin_color ? place.pin_color : '') + '">' +
     '<label for="f-sum">한 줄 소개</label><textarea class="field" id="f-sum" name="summary" maxlength="200" placeholder="예) 동네 사람만 아는 30년 된 손칼국수 집">' + esc(place ? place.summary : '') + '</textarea>' +
     '<label for="f-addr">주소</label><input class="field" id="f-addr" name="address" maxlength="120" placeholder="검색으로 고르면 자동으로 채워져요" value="' + esc(place ? place.address : '') + '">' +
@@ -512,25 +656,30 @@ function showForm(place) {
     '<div class="formbtns"><button type="button" class="btn ghost" id="cancel">취소</button><button class="btn red" id="save">' + (editing ? '저장' : '맛집 등록') + '</button></div></form>';
 
   $('#pickHint').hidden = false;
-  if (place) setPick(place.lat, place.lng, true);
+  /* 수정할 때는 원래 핀을 숨기고, 고르는 중인 핀만 보여 줘요 */
+  drawMarkers(filtered().filter(p => !place || p.id !== place.id), null);
   const back = () => { location.hash = editing ? 'place-' + place.id : ''; };
   $('#back').onclick = back; $('#cancel').onclick = back;
-  panel.querySelectorAll('.chip').forEach(b => b.onclick = () => {
-    panel.querySelectorAll('.chip').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
-    $('#placeForm').category.value = b.dataset.cat;
-    paintPins();
-  });
+  /* 음식 종류 고르기 (새 종류는 홈 화면에서 만들어요) */
+  function paintCats() {
+    const f = $('#placeForm'), cur = f.category.value;
+    const list = CATEGORIES.some(c => c.name === cur) ? CATEGORIES : [...CATEGORIES, { name: cur, color: catColor(cur) }];
+    $('#catChips').innerHTML = list.map(c =>
+      '<button type="button" class="chip" data-cat="' + esc(c.name) + '" aria-pressed="' + (c.name === cur) + '" style="--c:' + esc(c.color) + '"><span class="dot"></span>' + esc(c.name) + '</button>').join('');
+    $('#catChips').querySelectorAll('[data-cat]').forEach(b => b.onclick = () => {
+      f.category.value = b.dataset.cat; paintCats(); paintPins();
+    });
+  }
+  paintCats();
   function paintPins() {
-    const f = $('#placeForm'), cur = { category: f.category.value, pin_shape: f.pin_shape.value, pin_color: f.pin_color.value };
-    const color = colorOf(cur), letter = cur.category.slice(0, 1);
-    $('#shapes').innerHTML = Object.entries(PIN_SHAPES).map(([k, v]) =>
-      '<button type="button" data-shape="' + k + '" aria-pressed="' + (k === cur.pin_shape) + '" aria-label="' + v.label + '" title="' + v.label + '">' + pinSVG(k, color, letter, 30) + '</button>').join('');
+    const f = $('#placeForm'), cur = { category: f.category.value, pin_color: f.pin_color.value };
     $('#swatches').innerHTML = '<button type="button" class="def" data-color="" aria-pressed="' + !cur.pin_color + '" style="--c:' + catColor(cur.category) + '"><i></i>종류 색</button>' +
       PIN_COLORS.map(c => '<button type="button" data-color="' + c + '" aria-pressed="' + (c === cur.pin_color) + '" aria-label="색깔 ' + c + '" style="--c:' + c + '"></button>').join('');
-    $('#shapes').querySelectorAll('button').forEach(b => b.onclick = () => { f.pin_shape.value = b.dataset.shape; paintPins(); });
     $('#swatches').querySelectorAll('button').forEach(b => b.onclick = () => { f.pin_color.value = b.dataset.color; paintPins(); });
+    updatePickPin();
   }
   paintPins();
+  if (place) setPick(place.lat, place.lng, true);
   const runFind = async () => {
     const q = $('#f-find').value.trim(), out = $('#found');
     if (!q) { toast('찾을 가게 이름이나 주소를 적어 주세요.'); return; }
@@ -588,6 +737,9 @@ async function route() {
   else if ((m = h.match(/^place-(\d+)$/))) showPlace(m[1]);
   else { state.current = null; renderList(); }
 }
+async function loadCategories() {
+  try { const list = await api('/api/categories'); if (list.length) CATEGORIES = list; } catch (e) {}
+}
 async function loadPlaces(quiet) {
   try { state.places = await api('/api/places'); }
   catch (e) { if (!quiet) panel.innerHTML = '<div class="empty"><strong>데이터를 불러오지 못했어요</strong>' + esc(e.message) + '</div>'; throw e; }
@@ -595,7 +747,7 @@ async function loadPlaces(quiet) {
 $('#addBtn').onclick = () => { location.hash = 'add'; };
 addEventListener('hashchange', route);
 loadKakao();
-loadPlaces().then(route).catch(() => {});
+Promise.all([loadCategories(), loadPlaces()]).then(route).catch(() => {});
 }
 </script>
 </body>

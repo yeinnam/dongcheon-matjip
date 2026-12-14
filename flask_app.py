@@ -9,9 +9,13 @@
 PythonAnywhere에서는 이 파일을 /home/아이디/mysite/flask_app.py 에 두고,
 같은 폴더에 index.html 을 올리면 됩니다.
 """
+import glob
+import hashlib
+import hmac
 import os
 import re
 import sqlite3
+import subprocess
 from datetime import datetime
 
 from flask import Flask, jsonify, request, send_from_directory, g
@@ -321,6 +325,52 @@ def delete_item(kind, item_id):
     db.execute(f"DELETE FROM {tables[kind]} WHERE id = ?", (item_id,))
     db.commit()
     return jsonify({"ok": True})
+
+
+# ---------------------------------------------------------------- 자동 업데이트 (GitHub 웹훅)
+# GitHub에 코드를 올리면(push) GitHub가 이 주소로 알려 줘요.
+# 그러면 서버가 GitHub에서 새 코드를 받아 오고 사이트를 다시 시작해요.
+# 비밀값은 서버의 webhook_secret.txt 파일(git에 안 올림)이나 WEBHOOK_SECRET 환경변수에 둬요.
+# matjip.db 는 git이 관리하지 않는 파일이라 업데이트해도 그대로 남아요.
+def webhook_secret():
+    secret = os.environ.get("WEBHOOK_SECRET", "").strip()
+    if secret:
+        return secret
+    try:
+        with open(os.path.join(BASE_DIR, "webhook_secret.txt"), encoding="utf-8") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+@app.post("/update_server")
+def update_server():
+    secret = webhook_secret()
+    if not secret:
+        return bad("웹훅 비밀값이 아직 설정되지 않았어요.", 403)
+    signature = request.headers.get("X-Hub-Signature-256", "")
+    expected = "sha256=" + hmac.new(secret.encode(), request.get_data(), hashlib.sha256).hexdigest()
+    if not hmac.compare_digest(signature, expected):
+        return bad("서명이 맞지 않아요.", 403)
+
+    event = request.headers.get("X-GitHub-Event", "")
+    if event == "ping":
+        return jsonify({"ok": True, "message": "연결 확인 완료"})
+    payload = request.get_json(silent=True) or {}
+    if event != "push" or payload.get("ref") != "refs/heads/main":
+        return jsonify({"ok": True, "message": "main 브랜치 push가 아니라서 건너뛰었어요."})
+
+    # GitHub의 최신 코드로 맞추기 (git에 없는 matjip.db, webhook_secret.txt는 건드리지 않음)
+    for cmd in (["git", "fetch", "origin", "main"], ["git", "reset", "--hard", "origin/main"]):
+        result = subprocess.run(cmd, cwd=BASE_DIR, capture_output=True, text=True, timeout=120)
+        if result.returncode != 0:
+            return jsonify({"error": "업데이트 실패", "command": " ".join(cmd),
+                            "output": result.stdout + result.stderr}), 500
+
+    # PythonAnywhere 웹앱 다시 시작: WSGI 설정 파일의 수정 시각을 바꾸면 자동으로 재시작돼요.
+    for wsgi in glob.glob("/var/www/*_pythonanywhere_com_wsgi.py"):
+        os.utime(wsgi, None)
+    return jsonify({"ok": True, "message": "업데이트 완료"})
 
 
 if __name__ == "__main__":

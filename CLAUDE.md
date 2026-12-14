@@ -53,21 +53,23 @@ API
 
 ## 배포 (PythonAnywhere 무료 계정)
 - 사이트: `https://<아이디>.pythonanywhere.com` (Flask 웹앱, 파일 위치 `/home/<아이디>/mysite/`)
-- 지금까지의 배포 방법: Files 탭에서 `flask_app.py`, `index.html`을 `mysite` 폴더에 올려 교체 → Web 탭 **Reload**.
+- (예전 방법) Files 탭에서 `flask_app.py`, `index.html`을 `mysite` 폴더에 올려 교체 → Web 탭 **Reload**.
   `matjip.db`는 절대 지우거나 덮어쓰지 않는다.
 - 무료 계정은 한 달마다 Web 탭에서 연장 버튼을 눌러야 한다.
 
 ## GitHub
-- 저장소: https://github.com/yeinnam/dongcheon-matjip (Public, 이 폴더 내용을 처음 올릴 차례)
-- 다음 목표: GitHub에 올리면 사이트가 자동 업데이트되게 하기(무료 계정이라 SSH 불가 → 웹훅 방식).
-  1) PythonAnywhere Bash 콘솔에서 기존 `~/mysite`를 git 저장소로 연결
-     (`git init` → `git remote add origin ...` → `git fetch` → `git checkout -f -B main origin/main`;
-     matjip.db는 .gitignore라 그대로 유지됨)
-  2) flask_app.py에 `/update_server`(POST) 웹훅 주소 추가: GitHub 서명(X-Hub-Signature-256, 비밀값은
-     서버의 환경변수나 git에 올리지 않는 파일에 보관)을 검증한 뒤 `git pull`, 이어서
-     `/var/www/<아이디>_pythonanywhere_com_wsgi.py` 파일을 touch 해서 웹앱을 다시 시작
-  3) GitHub 저장소 Settings → Webhooks에 `https://<아이디>.pythonanywhere.com/update_server`,
-     Content type `application/json`, 같은 비밀값, push 이벤트로 등록
+- 저장소: https://github.com/yeinnam/dongcheon-matjip (Public, main 브랜치에 올라가 있음)
+- 자동 업데이트(웹훅 방식, 무료 계정이라 SSH 불가):
+  - flask_app.py의 `/update_server`(POST)가 GitHub 서명(X-Hub-Signature-256)을 검증한 뒤
+    `git fetch origin main` + `git reset --hard origin/main` 실행, 이어서
+    `/var/www/*_pythonanywhere_com_wsgi.py`를 touch 해서 웹앱을 다시 시작한다.
+  - 비밀값: 서버 `~/mysite/webhook_secret.txt`(.gitignore) 또는 환경변수 `WEBHOOK_SECRET`.
+  - git이 관리하지 않는 matjip.db, webhook_secret.txt는 업데이트해도 그대로 남는다.
+  - 서버에서 직접 고친 파일은 다음 push 때 GitHub 내용으로 덮어써진다 → 수정은 항상 GitHub 쪽에서.
+  - 처음 한 번 설정: PythonAnywhere Bash 콘솔에서 `~/mysite`를 git 저장소로 연결
+    (`git init` → `git remote add origin ...` → `git fetch` → `git checkout -f -B main origin/main`),
+    webhook_secret.txt 만들기, Web 탭 Reload, GitHub Settings → Webhooks에
+    `https://<아이디>.pythonanywhere.com/update_server`, `application/json`, 같은 비밀값, push 이벤트로 등록.
 
 ## 나중에 하고 싶은 것
 - "숨은 맛집 선정 기준" 소개 문구 추가

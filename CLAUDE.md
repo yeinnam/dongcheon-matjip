@@ -52,7 +52,7 @@ API
    로컬 db를 PythonAnywhere에 올려서 실제 데이터를 덮어쓰지 않도록 주의.
 
 ## 배포 (PythonAnywhere 무료 계정)
-- 사이트: `https://<아이디>.pythonanywhere.com` (Flask 웹앱, 파일 위치 `/home/<아이디>/mysite/`)
+- 사이트: `https://ddongle.pythonanywhere.com` (아이디 ddongle) (Flask 웹앱, 파일 위치 `/home/<아이디>/mysite/`)
 - (예전 방법) Files 탭에서 `flask_app.py`, `index.html`을 `mysite` 폴더에 올려 교체 → Web 탭 **Reload**.
   `matjip.db`는 절대 지우거나 덮어쓰지 않는다.
 - 무료 계정은 한 달마다 Web 탭에서 연장 버튼을 눌러야 한다.
@@ -66,7 +66,7 @@ API
   - 비밀값: 서버 `~/mysite/webhook_secret.txt`(.gitignore) 또는 환경변수 `WEBHOOK_SECRET`.
   - git이 관리하지 않는 matjip.db, webhook_secret.txt는 업데이트해도 그대로 남는다.
   - 서버에서 직접 고친 파일은 다음 push 때 GitHub 내용으로 덮어써진다 → 수정은 항상 GitHub 쪽에서.
-  - 처음 한 번 설정: PythonAnywhere Bash 콘솔에서 `~/mysite`를 git 저장소로 연결
+  - 설정 완료(2026-12-14, GitHub 웹훅 등록됨). 처음 설정했던 방법: PythonAnywhere Bash 콘솔에서 `~/mysite`를 git 저장소로 연결
     (`git init` → `git remote add origin ...` → `git fetch` → `git checkout -f -B main origin/main`),
     webhook_secret.txt 만들기, Web 탭 Reload, GitHub Settings → Webhooks에
     `https://<아이디>.pythonanywhere.com/update_server`, `application/json`, 같은 비밀값, push 이벤트로 등록.
